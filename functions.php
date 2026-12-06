@@ -15,6 +15,7 @@ require_once get_template_directory() . '/inc/performance-frontend.php';
 require_once get_template_directory() . '/inc/krv-assistant.php';
 require_once get_template_directory() . '/inc/krv-rag-demo.php';
 require_once get_template_directory() . '/inc/krv-cookie.php';
+require_once get_template_directory() . '/inc/krv-video-facade.php';
 require_once get_template_directory() . '/inc/auto-toc.php';
 require_once get_template_directory() . '/inc/entry-meta.php';
 require_once get_template_directory() . '/inc/service-offer.php';

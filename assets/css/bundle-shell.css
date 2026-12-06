@@ -10,7 +10,7 @@ Description: Современная block theme для технического 
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 8.1
-Version: 0.6.5
+Version: 0.6.6
 License: GPL-2.0-or-later
 Text Domain: drslon-blog
 Tags: blog, block-theme, full-site-editing, editor-style, technical
@@ -1990,6 +1990,12 @@ body:has(.drslon-main-navigation .wp-block-navigation__responsive-container.is-m
 
 .drslon-footer-bottom p {
 	margin: 0;
+}
+
+/* Registration authority line (EGRIP) sits on its own row */
+.drslon-footer-bottom .drslon-footer-reg {
+	flex-basis: 100%;
+	text-align: center;
 }
 
 /* Dot separator between copyright and tagline on wider screens */
