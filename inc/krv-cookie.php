@@ -4,8 +4,8 @@
  *
  * Necessary cookies (theme, this choice) stay on. Yandex Metrika starts
  * as soon as a public page loads; the banner does not gate the counter.
- * Yandex recommendations stay opt-in and are independent of Metrika.
- * Replaces the Moove GDPR Cookie Compliance plugin.
+ * "Понятно" stores versioned consent including Yandex recommendations;
+ * settings can still turn ads off. Replaces the Moove GDPR Cookie Compliance plugin.
  *
  * @package drslon-blog-theme
  */
@@ -63,10 +63,16 @@ function drslon_krv_cookie_head(): void {
     }
     return choice(a,d);
   }
+  function letter(v){
+    if(/^2[anmd]$/.test(v))return v.charAt(1);
+    if(/^[and]$/.test(v))return v;
+    return "";
+  }
   var raw=values("krv_consent"),current=[],legacy=[];
   for(var i=0;i<raw.length;i++){
     var v=raw[i];
-    if(/^[anmd]$/.test(v))current.push(v);
+    var L=letter(v);
+    if(L)current.push(L);
     else if(v==="all"||v==="necessary")legacy.push(v==="all"?"a":"n");
     else{
       try{
@@ -88,6 +94,7 @@ function drslon_krv_cookie_head(): void {
     }
   }
   var v=current.length?restrict(current):(legacy.length?restrict(legacy):"");
+  if(v==="m"&&!current.length)v="";
   window.krvConsent={analytics:v==="a"||v==="m",ads:v==="a"||v==="d",necessary:true};
   if(v)document.documentElement.classList.add("krv-cookie-chosen");
 })();
@@ -110,9 +117,9 @@ function drslon_krv_cookie_footer(): void {
 <aside class="krv-cookie" id="krv-cookie" aria-label="Уведомление о cookie">
 	<div class="krv-cookie__panel">
 		<p class="krv-cookie__title" id="krv-cookie-title">Файлы cookie</p>
-		<p class="krv-cookie__text">Сайт использует cookie и Яндекс Метрику для обезличенной статистики посещений. Продолжая пользоваться сайтом, вы соглашаетесь. <a href="<?php echo esc_url( $policy ); ?>">Политика ПДн и cookie</a>.</p>
+		<p class="krv-cookie__text">Сайт использует cookie, Яндекс Метрику для статистики посещений и показывает рекламу Яндекса. Нажимая «Понятно», вы соглашаетесь. Рекламу можно отключить через «Настроить». <a href="<?php echo esc_url( $policy ); ?>">Политика ПДн и cookie</a>.</p>
 		<div class="krv-cookie__actions">
-			<button type="button" class="krv-cookie__btn krv-cookie__btn--primary" data-krv-consent="m">Понятно</button>
+			<button type="button" class="krv-cookie__btn krv-cookie__btn--primary" data-krv-consent="a">Понятно</button>
 			<button type="button" class="krv-cookie__btn krv-cookie__btn--quiet" data-krv-consent="settings">Настроить</button>
 		</div>
 	</div>
@@ -139,7 +146,7 @@ function drslon_krv_cookie_footer(): void {
 			<input type="checkbox" id="krv-cookie-ads">
 			<span>
 				<strong>Рекомендации РСЯ</strong>
-				<span>Рекламная сеть Яндекса. Скрипты загружаются только после согласия, независимо от Метрики.</span>
+				<span>Рекламная сеть Яндекса. Включается кнопкой «Понятно». Можно отключить здесь, независимо от Метрики.</span>
 			</span>
 		</label>
 		<div class="krv-cookie__actions">

@@ -68,30 +68,29 @@ Storage remains a host-only `krv_consent` cookie, `Path=/`,
 
 | Value | Banner / stored choice | Recommendations/RSYA |
 | --- | --- | --- |
-| `a` | All, including ads | On |
-| `n` | Historical "necessary only" | Off |
-| `m` | "Понятно": necessary plus Metrika | Off |
-| `d` | Historical ads only | On |
+| `2a` | "Понятно" or accept all, including ads | On |
+| `2n` | Necessary only, or migrated historical `n` | Off |
+| `2m` | Ads refused in settings; Metrika stays on | Off |
+| `2d` | Historical ads only, versioned | On |
 
-Yandex Metrika is loaded on every public page, regardless of `krv_consent`.
-The cookie hides the notice and gates recommendations only. Historical `n`
-and `d` values are still recognized so an old choice does not show the bar
-again; they do not stop the counter. `window.krvConsent.analytics` still
-follows the stored value, so other widgets that read it keep their previous
-gate. No consent localStorage or server-side per-user HTML was added.
+Unversioned `a`, `n` and `d` are accepted and rewritten as `2a` / `2n` /
+`2d`. Unversioned `m` (the old "Понятно" without ads, or a historical
+metrics-only preference) cannot be told from an explicit settings refusal,
+so the notice is shown again. A later settings refusal is stored as `2m`
+and is respected. Yandex Metrika is loaded on every public page, regardless
+of `krv_consent`. `window.krvConsent.analytics` still follows the stored
+value, so other widgets that read it keep their previous gate. No consent
+localStorage or server-side per-user HTML was added.
 
 ## Notice and advertising policy
 
-The notice tells visitors that the site uses cookies and Yandex Metrika for
-anonymized visit statistics, and that continuing to use the site means they
-agree. The primary button is "Понятно" and stores `m` (no ads). A "Только
-нужные" control was removed because it could no longer turn Metrika off and
-would have been misleading. Settings still let a visitor opt into or out of
-Yandex recommendations. The analytics checkbox is visible but locked, with
-instructions to use a blocker, browser settings, or the official Yandex
-opt-out add-on. Advertising scripts load only after an ads choice (`a` or
-`d`). Only the Yandex services remain in the loader. No advertising
-identifiers or placement settings are changed here.
+The notice says the site uses cookies, Yandex Metrika for visit statistics
+and Yandex ads. "Понятно" is consent and stores `2a`, which starts
+recommendation scripts without a reload. "Настроить" can turn ads off
+(`2m`). The analytics checkbox is visible but locked, with instructions to
+use a blocker, browser settings, or the official Yandex opt-out add-on.
+Only the Yandex services remain in the loader. No advertising identifiers
+or placement settings are changed here.
 
 ## Browser regression tests
 

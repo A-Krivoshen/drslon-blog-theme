@@ -132,7 +132,7 @@ for (const [name, type] of Object.entries(browsers)) {
         await click();
       }
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, value);
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, '2' + value);
     }
 
     async function cookie(value, cookieName = 'krv_consent', scope = {}) {
@@ -176,7 +176,7 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.equal(sources.some(s => /top100\/top100\.js/.test(s)), false);
     });
 
-    for (const [value, analytics, ads] of [['m', true, false]]) {
+    for (const [value, analytics, ads] of [['a', true, true]]) {
       it(`persists ${value} across six pages, reload and a new tab`, async () => {
         const page = await visit(await context.newPage());
         await choose(page, value);
@@ -213,7 +213,7 @@ for (const [name, type] of Object.entries(browsers)) {
           persistent = await type.launchPersistentContext(profile, { headless: true, ...launchOptions });
           await prepare(persistent);
           await hidden(await visit(await persistent.newPage(), '/blog/'));
-          assert.equal((await persistent.cookies(base)).find(c => c.name === 'krv_consent').value, value);
+          assert.equal((await persistent.cookies(base)).find(c => c.name === 'krv_consent').value, '2' + value);
         } finally {
           if (persistent) await persistent.close();
           // Only this test's freshly created browser profile is removed.
@@ -233,7 +233,7 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.waitForFunction(() => window.__consentPageShows.length > 0);
       const visitId = await page.evaluate(() => window.__consentVisit);
       await visit(page, '/blog/');
-      await choose(page, 'm');
+      await choose(page, 'a');
       await page.goBack({ waitUntil: 'commit' });
       const restored = await page.evaluate(() => window.__consentVisit) === visitId;
       if (name === 'chromium' || restored) {
@@ -299,7 +299,7 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.locator('#krv-cookie-ads').check();
       await page.locator('[data-krv-consent="save"]').click();
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'a');
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, '2a');
       await page.reload({ waitUntil: 'domcontentloaded' });
       assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
       await link.click();
@@ -310,7 +310,7 @@ for (const [name, type] of Object.entries(browsers)) {
       ]);
       await page.waitForFunction(() => window.krvConsent.ads === false);
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'm');
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, '2m');
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), true);
       assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
     });
@@ -362,10 +362,10 @@ for (const [name, type] of Object.entries(browsers)) {
 
     it('accepts with Enter on the initially focused button, without a mouse', async () => {
       const page = await visit(await context.newPage());
-      assert.equal(await page.locator('#krv-cookie [data-krv-consent="m"]').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie [data-krv-consent="a"]').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Enter');
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'm');
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, '2a');
       await visit(page, '/blog/');
       await hidden(page);
     });
@@ -408,12 +408,11 @@ for (const [name, type] of Object.entries(browsers)) {
     });
 
     for (const [legacy, expected, analytics, ads] of [
-      ['all', 'a', true, true],
-      ['necessary', 'n', false, false],
-      ['{"a":1,"d":1}', 'a', true, true],
-      ['{"a":0,"d":0}', 'n', false, false],
-      ['{"a":1,"d":0}', 'm', true, false],
-      ['{"a":0,"d":1}', 'd', false, true]
+      ['all', '2a', true, true],
+      ['necessary', '2n', false, false],
+      ['{"a":1,"d":1}', '2a', true, true],
+      ['{"a":0,"d":0}', '2n', false, false],
+      ['{"a":0,"d":1}', '2d', false, true]
     ]) {
       it(`migrates historical parent-domain ${legacy} without losing either preference`, async () => {
         await cookie(encodeURIComponent(legacy), 'krv_consent', { domain: '.krivoshein.site', path: '/' });
@@ -469,7 +468,7 @@ for (const [name, type] of Object.entries(browsers)) {
     it('removes an invalid shadowing domain cookie when a choice is saved', async () => {
       await cookie('true', 'krv_consent', { domain: '.krivoshein.site', path: '/' });
       const page = await visit(await context.newPage());
-      await choose(page, 'm');
+      await choose(page, 'a');
       assert.equal((await context.cookies(base)).filter(c => c.name === 'krv_consent').length, 1);
       await visit(page, '/blog/');
       await hidden(page);
@@ -484,7 +483,7 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.equal((await context.cookies(base + '/blog/')).filter(c => c.name === 'krv_consent').length, 1);
     });
 
-    for (const [ads, expected] of [[false, 'm'], [true, 'a']]) {
+    for (const [ads, expected] of [[false, '2m'], [true, '2a']]) {
       it(`saves ads=${ads} settings while Metrika stays on`, async () => {
         await cookie('n');
         const page = await visit(await context.newPage());
@@ -510,10 +509,35 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
     });
 
+    it('re-prompts an unversioned metrics-only choice from the old Понятно button', async () => {
+      await cookie('m');
+      const page = await visit(await context.newPage());
+      assert.equal(await page.locator('#krv-cookie').isVisible(), true);
+      assert.equal(await page.evaluate(() => window.krvConsent.ads), false);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
+    });
+
+    it('re-prompts a historical metrics-only JSON preference', async () => {
+      await cookie(encodeURIComponent('{"a":1,"d":0}'), 'krv_consent', { domain: '.krivoshein.site', path: '/' });
+      const page = await visit(await context.newPage());
+      assert.equal(await page.locator('#krv-cookie').isVisible(), true);
+      assert.equal(await page.evaluate(() => window.krvConsent.ads), false);
+    });
+
+    it('respects a versioned ads refusal from settings and does not show the bar', async () => {
+      await cookie('2m');
+      const page = await visit(await context.newPage());
+      await hidden(page);
+      assert.deepEqual(await page.evaluate(() => window.krvConsent), { analytics: true, ads: false, necessary: true });
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
+    });
+
     for (const [legacy, expected] of [
-      [{ strict: '1', thirdparty: '1' }, 'a'],
-      [{ strict: '1', thirdparty: '0' }, 'n'],
-      [{ strict: 0, thirdparty: 0 }, 'n']
+      [{ strict: '1', thirdparty: '1' }, '2a'],
+      [{ strict: '1', thirdparty: '0' }, '2n'],
+      [{ strict: 0, thirdparty: 0 }, '2n']
     ]) {
       it(`migrates legacy ${JSON.stringify(legacy)} without deleting it`, async () => {
         await cookie(encodeURIComponent(JSON.stringify(legacy)), 'moove_gdpr_popup');
@@ -538,7 +562,7 @@ for (const [name, type] of Object.entries(browsers)) {
         await cookie('%E0%A4%A', cookieName);
         const page = await visit(await context.newPage());
         assert.equal(await page.locator('#krv-cookie').isVisible(), true);
-        await choose(page, 'm');
+        await choose(page, 'a');
         await visit(page, '/blog/');
         await hidden(page);
       });
@@ -563,7 +587,7 @@ for (const [name, type] of Object.entries(browsers)) {
         });
       });
       await visit(page);
-      await page.locator('#krv-cookie [data-krv-consent="m"]').click();
+      await page.locator('#krv-cookie [data-krv-consent="a"]').click();
       assert.equal(await page.locator('#krv-cookie').isVisible(), true);
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
     });
@@ -573,7 +597,7 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install({ time: '2026-11-13T23:00:00' });
       await visit(page);
-      await choose(page, 'm');
+      await choose(page, 'a');
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       await page.locator('.drslon-header-utility .krv-theme-btn').first().click();
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');

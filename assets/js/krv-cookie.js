@@ -1,12 +1,15 @@
 /**
  * Cookie choice for krivoshein.site.
- * krv_consent: a=all, n=necessary, m=metrics only, d=ads only.
+ * krv_consent: 2a=all, 2n=necessary, 2m=metrics only, 2d=ads only.
  * Yandex Metrika loads on every public page and does not wait for the banner.
- * The cookie hides the notice and gates Yandex recommendations (RSYA) only.
+ * "Понятно" stores 2a (including RSYA). Ads can be turned off in settings (2m).
+ * Unversioned m (old "Понятно" without ads) is not current consent; re-prompt.
+ * Unversioned a/d already allowed ads; unversioned n is an explicit ads refusal.
  * Historical domain cookies and Moove preferences are migrated without opting in.
  */
 (function () {
   var METRIKA_ID = 51907757;
+  var CONSENT_VER = "2";
   var YEAR = 60 * 60 * 24 * 365;
   var analyticsLoaded = false;
   var contextLoaded = false;
@@ -65,6 +68,19 @@
     return null;
   }
 
+  function storedChoice(value) {
+    return CONSENT_VER + value;
+  }
+
+  // Current compact values are "2a", "2m", "2n", "2d".
+  // Unversioned "m" cannot be told from the old "Понятно" (no ads) and is re-prompted.
+  // Unversioned "a"/"d" already allowed ads; unversioned "n" is an explicit ads refusal.
+  function letterFromStored(value) {
+    if (new RegExp("^" + CONSENT_VER + "[anmd]$").test(value)) return value.charAt(CONSENT_VER.length);
+    if (/^[and]$/.test(value)) return value;
+    return "";
+  }
+
   function restrictChoices(choices) {
     var analytics = true;
     var ads = true;
@@ -81,8 +97,9 @@
     var legacy = [];
     for (var i = 0; i < values.length; i++) {
       var value = values[i];
-      if (/^[anmd]$/.test(value)) {
-        current.push(value);
+      var letter = letterFromStored(value);
+      if (letter) {
+        current.push(letter);
       } else if (value === "all" || value === "necessary") {
         legacy.push(value === "all" ? "a" : "n");
       } else {
@@ -97,8 +114,13 @@
     }
     // A later explicit compact choice overrides the older MU-plugin format.
     // Conflicting compact duplicates are combined conservatively until normalized.
+    // A legacy-only "m" (historical metrics without ads) is re-prompted.
+    // Versioned "2m" is already in current and is kept as an ads refusal.
     if (current.length) return restrictChoices(current);
-    if (legacy.length) return restrictChoices(legacy);
+    if (legacy.length) {
+      var mapped = restrictChoices(legacy);
+      return mapped === "m" ? "" : mapped;
+    }
     values = readValues("moove_gdpr_popup");
     for (var j = 0; j < values.length; j++) {
       try {
@@ -107,15 +129,18 @@
         else if (moove && (flag(moove.thirdparty) === false || flag(moove.strict) === true)) legacy.push("n");
       } catch (error) {}
     }
-    return legacy.length ? restrictChoices(legacy) : "";
+    if (!legacy.length) return "";
+    var mapped = restrictChoices(legacy);
+    return mapped === "m" ? "" : mapped;
   }
 
   function writeConsent(value) {
     if (!/^[anmd]$/.test(value)) return false;
+    var stored = storedChoice(value);
     var secure = location.protocol === "https:" ? "; Secure" : "";
     try {
-      document.cookie = "krv_consent=" + value + "; Path=/; Max-Age=" + YEAR + "; SameSite=Lax" + secure;
-      if (readValues("krv_consent").indexOf(value) === -1) return false;
+      document.cookie = "krv_consent=" + stored + "; Path=/; Max-Age=" + YEAR + "; SameSite=Lax" + secure;
+      if (readValues("krv_consent").indexOf(stored) === -1) return false;
       // The previous MU-plugin used Domain=.krivoshein.site. A host-only write
       // does not replace that cookie. Remove only same-name obsolete scopes.
       var domains = [""];
@@ -228,7 +253,7 @@
     currentChoice = choice;
     var chosen = choice !== "";
     var values = readValues("krv_consent");
-    if (chosen && (values.length !== 1 || values[0] !== choice)) {
+    if (chosen && (values.length !== 1 || values[0] !== storedChoice(choice))) {
       writeConsent(choice);
     }
     root().classList.toggle("krv-cookie-chosen", chosen);
@@ -365,7 +390,7 @@
     syncBarSpace();
     // Native Enter activates the focused button; never capture Enter globally.
     if (!readConsent() && !dialogOpen() && (document.activeElement === document.body || document.activeElement === root())) {
-      var accept = bar() && bar().querySelector('[data-krv-consent="m"]');
+      var accept = bar() && bar().querySelector('[data-krv-consent="a"]');
       if (accept) accept.focus({ preventScroll: true });
     }
   }

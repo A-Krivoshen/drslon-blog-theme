@@ -158,6 +158,7 @@ HTML;
 	check_policy( false === strpos( $body, 'при наличии вашего согласия' ), 'Old Metrika-consent claim remains.' );
 	check_policy( false !== strpos( $body, 'Счётчик запускается сразу при заходе на сайт' ), 'Honest Metrika wording missing.' );
 	check_policy( false !== strpos( $body, 'блокировщик Яндекс Метрики' ), 'Official opt-out link missing.' );
+	check_policy( false !== strpos( $body, 'когда вы нажимаете «Понятно»' ), 'RSYA Понятно wording missing.' );
 	check_policy( false !== strpos( $body, 'нет форм обратной связи, регистрации и встроенных комментариев' ), 'Registration sentence was changed.' );
 	check_policy( 1 === $GLOBALS['policy_updates'], 'Honest update did not write the body.' );
 	// Idempotent rerun.
