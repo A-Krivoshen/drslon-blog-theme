@@ -112,7 +112,7 @@ function drslon_lang_urls(): array {
 }
 
 /**
- * Russian nav URL => English URL and label. Blog, projects and partners stay on the Russian URL.
+ * Russian nav URL => English URL and label. Blog and projects stay on the Russian URL.
  *
  * @return array<string, array{0:string,1:string}>
  */
@@ -123,7 +123,6 @@ function drslon_en_nav_map(): array {
 		'/konsultatsii/'  => array( '/en/consultations/', 'Consultations' ),
 		'/resume/'        => array( '/en/resume/', 'Resume' ),
 		'/project/'       => array( '/project/', 'Projects' ),
-		'/partnery/'      => array( '/partnery/', 'Partners' ),
 		'/blog/'          => array( '/blog/', 'Blog' ),
 		'/servisy/'       => array( '/en/services/', 'Tools' ),
 		'/contacts/'      => array( '/en/contacts/', 'Contacts' ),
