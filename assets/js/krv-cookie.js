@@ -1,6 +1,8 @@
 /**
  * Cookie choice for krivoshein.site.
  * krv_consent: a=all, n=necessary, m=metrics only, d=ads only.
+ * Yandex Metrika loads on every public page and does not wait for the banner.
+ * The cookie hides the notice and gates Yandex recommendations (RSYA) only.
  * Historical domain cookies and Moove preferences are migrated without opting in.
  */
 (function () {
@@ -239,14 +241,13 @@
     if (changed) {
       window.dispatchEvent(new Event("krv-consent-change"));
     }
-    if (reloadIfRevoked && ((analyticsLoaded && !allowsAnalytics(choice)) || (contextLoaded && !allowsAds(choice)))) {
+    if (reloadIfRevoked && contextLoaded && !allowsAds(choice)) {
       // Already executed third-party code cannot be unloaded safely in-place.
       location.reload();
       return;
     }
-    if (allowsAnalytics(choice)) {
-      loadAnalytics();
-    }
+    // Metrika is loaded on every public page, without waiting for the banner.
+    loadAnalytics();
     if (allowsAds(choice)) {
       loadContext();
       if (changed && !adsWereAllowed) {
@@ -267,7 +268,8 @@
       return;
     }
     if (box) {
-      box.checked = allowsAnalytics(readConsent());
+      // The analytics box is locked: Metrika already runs on every public page.
+      box.checked = true;
     }
     if (ads) ads.checked = allowsAds(readConsent());
     if (node.hidden) {
@@ -275,7 +277,7 @@
     }
     node.hidden = false;
     syncBarSpace();
-    var focus = box || node.querySelector("button");
+    var focus = ads || node.querySelector("button, input:not([disabled])");
     if (focus) {
       focus.focus();
     }
@@ -317,12 +319,11 @@
       return;
     }
     if (action === "save") {
-      var box = analyticsBox();
       var ads = adsBox();
-      apply(choiceFromFlags(box && box.checked, ads && ads.checked), true);
+      apply(choiceFromFlags(true, ads && ads.checked), true);
       return;
     }
-    if (action === "a" || action === "n") {
+    if (action === "a" || action === "n" || action === "m") {
       apply(action, true);
     }
   }
@@ -364,7 +365,7 @@
     syncBarSpace();
     // Native Enter activates the focused button; never capture Enter globally.
     if (!readConsent() && !dialogOpen() && (document.activeElement === document.body || document.activeElement === root())) {
-      var accept = bar() && bar().querySelector('[data-krv-consent="a"]');
+      var accept = bar() && bar().querySelector('[data-krv-consent="m"]');
       if (accept) accept.focus({ preventScroll: true });
     }
   }

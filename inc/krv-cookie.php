@@ -3,7 +3,8 @@
  * Cookie notice for krivoshein.site.
  *
  * Necessary cookies (theme, this choice) stay on. Yandex Metrika starts
- * only after an explicit analytics choice. Recommendations are independent.
+ * as soon as a public page loads; the banner does not gate the counter.
+ * Yandex recommendations stay opt-in and are independent of Metrika.
  * Replaces the Moove GDPR Cookie Compliance plugin.
  *
  * @package drslon-blog-theme
@@ -109,10 +110,9 @@ function drslon_krv_cookie_footer(): void {
 <aside class="krv-cookie" id="krv-cookie" aria-label="Уведомление о cookie">
 	<div class="krv-cookie__panel">
 		<p class="krv-cookie__title" id="krv-cookie-title">Файлы cookie</p>
-		<p class="krv-cookie__text">Нужные cookie помнят тему. Метрика и реклама РСЯ включаются только после согласия. <a href="<?php echo esc_url( $policy ); ?>">Политика ПДн и cookie</a>.</p>
+		<p class="krv-cookie__text">Сайт использует cookie и Яндекс Метрику для обезличенной статистики посещений. Продолжая пользоваться сайтом, вы соглашаетесь. <a href="<?php echo esc_url( $policy ); ?>">Политика ПДн и cookie</a>.</p>
 		<div class="krv-cookie__actions">
-			<button type="button" class="krv-cookie__btn krv-cookie__btn--primary" data-krv-consent="a">Принять</button>
-			<button type="button" class="krv-cookie__btn" data-krv-consent="n">Только нужные</button>
+			<button type="button" class="krv-cookie__btn krv-cookie__btn--primary" data-krv-consent="m">Понятно</button>
 			<button type="button" class="krv-cookie__btn krv-cookie__btn--quiet" data-krv-consent="settings">Настроить</button>
 		</div>
 	</div>
@@ -128,11 +128,11 @@ function drslon_krv_cookie_footer(): void {
 				<span>Тема оформления и сохранение этого выбора. Всегда включены.</span>
 			</span>
 		</label>
-		<label class="krv-cookie-choice" for="krv-cookie-analytics">
-			<input type="checkbox" id="krv-cookie-analytics">
+		<label class="krv-cookie-choice krv-cookie-choice--locked" for="krv-cookie-analytics">
+			<input type="checkbox" id="krv-cookie-analytics" checked disabled>
 			<span>
 				<strong>Аналитика</strong>
-				<span>Яндекс.Метрика. Статистика посещений, без запуска до согласия.</span>
+				<span>Яндекс Метрика. Счётчик работает при заходе на сайт. Этой галочкой его не выключить: используйте блокировщик, настройки браузера или официальный способ Яндекса. Подробности в политике.</span>
 			</span>
 		</label>
 		<label class="krv-cookie-choice" for="krv-cookie-ads">

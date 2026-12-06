@@ -46,9 +46,10 @@ This is a lifecycle synchronization failure, not a failed cookie write.
   on startup, `pageshow`, window focus and return to a visible document.
 - Register event handlers once. Repeated lifecycle events must not insert
   additional tracking scripts or repeatedly publish readiness events.
-- After revocation, reload a document that already ran optional scripts.
-  A restored or previously open document must not keep running analytics
-  after another tab saved `n`.
+- After advertising is revoked, reload a document that already ran
+  recommendation scripts. Metrika stays loaded: the banner cannot unload it.
+  A restored or previously open document must not keep running ads after
+  another tab saved a choice without advertising.
 - Keep the existing early head bootstrap so a valid stored choice hides
   the notice before the deferred footer script is available.
 - Treat malformed percent encoding as invalid consent, not an uncaught
@@ -65,28 +66,32 @@ This is a lifecycle synchronization failure, not a failed cookie write.
 Storage remains a host-only `krv_consent` cookie, `Path=/`,
 `Max-Age=31536000`, `SameSite=Lax`, and `Secure` on HTTPS. Values:
 
-| Value | Yandex Metrika | Recommendations/RSYA |
+| Value | Banner / stored choice | Recommendations/RSYA |
 | --- | --- | --- |
-| `a` | On | On |
-| `n` | Off | Off |
-| `m` | On | Off |
-| `d` | Off | On |
+| `a` | All, including ads | On |
+| `n` | Historical "necessary only" | Off |
+| `m` | "Понятно": necessary plus Metrika | Off |
+| `d` | Historical ads only | On |
 
-The extra compact values preserve mixed legacy preferences without granting
-an additional category or withdrawing a separately granted one during migration.
-No consent localStorage or server-side per-user HTML was added.
+Yandex Metrika is loaded on every public page, regardless of `krv_consent`.
+The cookie hides the notice and gates recommendations only. Historical `n`
+and `d` values are still recognized so an old choice does not show the bar
+again; they do not stop the counter. `window.krvConsent.analytics` still
+follows the stored value, so other widgets that read it keep their previous
+gate. No consent localStorage or server-side per-user HTML was added.
 
-## Advertising policy deliberately unchanged
+## Notice and advertising policy
 
-The production theme and `drslon-site-core` explicitly use an opt-out policy
-for Yandex recommendations: `context.js` may run before any choice, while
-Metrika waits for analytics permission (`a` or `m`). The notice explains this
-distinction. `n` disables both loaders, including after reload or cross-tab
-revocation. Advertising has its own settings checkbox and can be disabled
-without disabling Metrika. Only the Yandex services remain in the loader.
-Changing recommendations to opt-in would be a separate business/policy change,
-not necessary to repair persistence. No advertising identifiers or placement
-settings are changed here.
+The notice tells visitors that the site uses cookies and Yandex Metrika for
+anonymized visit statistics, and that continuing to use the site means they
+agree. The primary button is "Понятно" and stores `m` (no ads). A "Только
+нужные" control was removed because it could no longer turn Metrika off and
+would have been misleading. Settings still let a visitor opt into or out of
+Yandex recommendations. The analytics checkbox is visible but locked, with
+instructions to use a blocker, browser settings, or the official Yandex
+opt-out add-on. Advertising scripts load only after an ads choice (`a` or
+`d`). Only the Yandex services remain in the loader. No advertising
+identifiers or placement settings are changed here.
 
 ## Browser regression tests
 
@@ -144,9 +149,12 @@ its dry run against the existing production page without database writes.
 ## Policy content correction
 
 `scripts/update-cookie-policy.php` corrects only the existing policy page,
-its `_genesis_description` and its featured-image alt text. It removes the
-retired counter, describes recommendations/RSYA and fixes the old settings
-anchors. It does not change the page slug, title, design or publication date.
+its `_genesis_description` and its featured-image alt text. After the
+retired-counter cleanup it also rewrites the cookie and Metrika sections so
+they say the counter starts on visit, how to opt out, and that site settings
+only control RSYA. It does not change the page slug, title, design or
+publication date, and it leaves unrelated sections (registration, contacts)
+untouched.
 
 Run the script through WP-CLI with the social autopost plugins skipped, as
 documented in its header. The default is a database-free dry run. Applying

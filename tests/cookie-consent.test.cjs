@@ -165,16 +165,18 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.deepEqual(removedCounterRequests, [], 'Removed counter must never be requested');
     });
 
-    it('shows the banner to a new visitor; analytics waits for consent', async () => {
+    it('shows the banner to a new visitor; Metrika loads at once, ads wait for consent', async () => {
       const page = await visit(await context.newPage());
       assert.equal(await page.locator('#krv-cookie').isVisible(), true);
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
-      const sources = await page.locator('script[src]').evaluateAll(nodes => nodes.map(n => n.src));
-      assert.equal(sources.some(s => /metrika\/tag\.js|top100\/top100\.js|yandex\.ru\/ads|ads\/system\/context\.js/.test(s)), false);
       assert.equal(await page.evaluate(() => window.krvConsent.ads), false);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
+      const sources = await page.locator('script[src]').evaluateAll(nodes => nodes.map(n => n.src));
+      assert.equal(sources.some(s => /top100\/top100\.js/.test(s)), false);
     });
 
-    for (const value of ['a', 'n']) {
+    for (const [value, analytics, ads] of [['m', true, false]]) {
       it(`persists ${value} across six pages, reload and a new tab`, async () => {
         const page = await visit(await context.newPage());
         await choose(page, value);
@@ -188,8 +190,9 @@ for (const [name, type] of Object.entries(browsers)) {
           await visit(page, pathname);
           await hidden(page);
           assert.deepEqual(await page.evaluate(() => window.krvConsent), {
-            analytics: value === 'a', ads: value === 'a', necessary: true
+            analytics, ads, necessary: true
           });
+          assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
         }
         await page.reload({ waitUntil: 'domcontentloaded' });
         await hidden(page);
@@ -230,7 +233,7 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.waitForFunction(() => window.__consentPageShows.length > 0);
       const visitId = await page.evaluate(() => window.__consentVisit);
       await visit(page, '/blog/');
-      await choose(page, 'a');
+      await choose(page, 'm');
       await page.goBack({ waitUntil: 'commit' });
       const restored = await page.evaluate(() => window.__consentVisit) === visitId;
       if (name === 'chromium' || restored) {
@@ -249,17 +252,19 @@ for (const [name, type] of Object.entries(browsers)) {
       await hidden(page);
     });
 
-    it('resynchronizes a previously open tab and honors cross-tab revocation', async () => {
+    it('resynchronizes a previously open tab and honors cross-tab ads revocation', async () => {
       const original = await visit(await context.newPage());
       const other = await visit(await context.newPage(), '/blog/');
-      await choose(other, 'a');
+      await other.locator('a[href="#krv-cookie-settings"]').first().click();
+      await other.locator('#krv-cookie-settings [data-krv-consent="a"]').click();
+      await hidden(other);
       await original.bringToFront();
       // Headless browser focus is platform-dependent; also exercise the native handler explicitly.
       await original.evaluate(() => dispatchEvent(new Event('focus')));
       await hidden(original);
-      assert.equal(await original.evaluate(() => window.krvConsent.analytics), true);
+      assert.equal(await original.evaluate(() => window.krvConsent.ads), true);
+      assert.equal(await original.locator('script[src*="metrika/tag.js"]').count(), 1);
       await other.locator('a[href="#krv-cookie-settings"]').first().click();
-      await other.locator('#krv-cookie-analytics').uncheck();
       await other.locator('#krv-cookie-ads').uncheck();
       await Promise.all([
         other.waitForNavigation({ waitUntil: 'domcontentloaded' }),
@@ -269,42 +274,45 @@ for (const [name, type] of Object.entries(browsers)) {
       await original.bringToFront();
       await original.evaluate(() => dispatchEvent(new Event('focus'))).catch(() => {});
       await reloaded;
-      await original.waitForFunction(() => window.krvConsent.analytics === false);
+      await original.waitForFunction(() => window.krvConsent.ads === false);
       await hidden(original);
-      const sources = await original.locator('script[src]').evaluateAll(nodes => nodes.map(n => n.src));
-      assert.equal(sources.some(s => /metrika\/tag\.js|top100\/top100\.js|ads\/system\/context\.js/.test(s)), false);
+      assert.equal(await original.evaluate(() => window.krvConsent.analytics), true);
+      assert.equal(await original.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await original.locator('script[src*="ads/system/context.js"]').count(), 0);
     });
 
-    it('changes preferences through settings; traps and returns keyboard focus', async () => {
+    it('changes ad preferences through settings; traps and returns keyboard focus', async () => {
       await cookie('n');
       const page = await visit(await context.newPage());
       const link = page.locator('a[href="#krv-cookie-settings"]').first();
       await link.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await page.locator('#krv-cookie-analytics').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie-ads').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Shift+Tab');
       assert.equal(await page.locator('#krv-cookie-settings button[data-krv-consent="close"]').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Tab');
-      assert.equal(await page.locator('#krv-cookie-analytics').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie-ads').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Escape');
       assert.equal(await link.evaluate(el => el === document.activeElement), true);
       await link.click();
-      await page.locator('#krv-cookie-analytics').check();
+      assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), true);
       await page.locator('#krv-cookie-ads').check();
       await page.locator('[data-krv-consent="save"]').click();
       await hidden(page);
       assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'a');
       await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
       await link.click();
-      await page.locator('#krv-cookie-analytics').uncheck();
       await page.locator('#krv-cookie-ads').uncheck();
       await Promise.all([
         page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
         page.locator('[data-krv-consent="save"]').click()
       ]);
-      await page.waitForFunction(() => window.krvConsent.analytics === false);
+      await page.waitForFunction(() => window.krvConsent.ads === false);
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'n');
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'm');
+      assert.equal(await page.evaluate(() => window.krvConsent.analytics), true);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
     });
 
     it('does not flash the banner while the deferred script is unavailable', async () => {
@@ -354,10 +362,10 @@ for (const [name, type] of Object.entries(browsers)) {
 
     it('accepts with Enter on the initially focused button, without a mouse', async () => {
       const page = await visit(await context.newPage());
-      assert.equal(await page.locator('#krv-cookie [data-krv-consent="a"]').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie [data-krv-consent="m"]').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Enter');
       await hidden(page);
-      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'a');
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, 'm');
       await visit(page, '/blog/');
       await hidden(page);
     });
@@ -461,7 +469,7 @@ for (const [name, type] of Object.entries(browsers)) {
     it('removes an invalid shadowing domain cookie when a choice is saved', async () => {
       await cookie('true', 'krv_consent', { domain: '.krivoshein.site', path: '/' });
       const page = await visit(await context.newPage());
-      await choose(page, 'a');
+      await choose(page, 'm');
       assert.equal((await context.cookies(base)).filter(c => c.name === 'krv_consent').length, 1);
       await visit(page, '/blog/');
       await hidden(page);
@@ -476,22 +484,31 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.equal((await context.cookies(base + '/blog/')).filter(c => c.name === 'krv_consent').length, 1);
     });
 
-    for (const [analytics, ads, expected] of [[true, false, 'm'], [false, true, 'd']]) {
-      it(`saves independent analytics=${analytics}, ads=${ads} settings`, async () => {
+    for (const [ads, expected] of [[false, 'm'], [true, 'a']]) {
+      it(`saves ads=${ads} settings while Metrika stays on`, async () => {
         await cookie('n');
         const page = await visit(await context.newPage());
         await page.locator('a[href="#krv-cookie-settings"]').first().click();
-        await page.locator('#krv-cookie-analytics').setChecked(analytics);
+        assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), true);
         await page.locator('#krv-cookie-ads').setChecked(ads);
         await page.locator('[data-krv-consent="save"]').click();
         await hidden(page);
         assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, expected);
         await page.reload({ waitUntil: 'domcontentloaded' });
-        assert.deepEqual(await page.evaluate(() => window.krvConsent), { analytics, ads, necessary: true });
-        assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), analytics ? 1 : 0);
+        assert.deepEqual(await page.evaluate(() => window.krvConsent), { analytics: true, ads, necessary: true });
+        assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
         assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), ads ? 1 : 0);
       });
     }
+
+    it('still loads Metrika when a stored choice refused analytics', async () => {
+      await cookie('n');
+      const page = await visit(await context.newPage());
+      await hidden(page);
+      assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
+    });
 
     for (const [legacy, expected] of [
       [{ strict: '1', thirdparty: '1' }, 'a'],
@@ -521,7 +538,7 @@ for (const [name, type] of Object.entries(browsers)) {
         await cookie('%E0%A4%A', cookieName);
         const page = await visit(await context.newPage());
         assert.equal(await page.locator('#krv-cookie').isVisible(), true);
-        await choose(page, 'n');
+        await choose(page, 'm');
         await visit(page, '/blog/');
         await hidden(page);
       });
@@ -546,7 +563,7 @@ for (const [name, type] of Object.entries(browsers)) {
         });
       });
       await visit(page);
-      await page.locator('#krv-cookie [data-krv-consent="a"]').click();
+      await page.locator('#krv-cookie [data-krv-consent="m"]').click();
       assert.equal(await page.locator('#krv-cookie').isVisible(), true);
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
     });
@@ -556,7 +573,7 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install({ time: '2026-11-13T23:00:00' });
       await visit(page);
-      await choose(page, 'n');
+      await choose(page, 'm');
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       await page.locator('.drslon-header-utility .krv-theme-btn').first().click();
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
