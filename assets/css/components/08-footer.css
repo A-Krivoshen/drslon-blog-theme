@@ -70,12 +70,6 @@
 	margin: 0;
 }
 
-/* Registration authority line (EGRIP) sits on its own row */
-.drslon-footer-bottom .drslon-footer-reg {
-	flex-basis: 100%;
-	text-align: center;
-}
-
 /* Dot separator between copyright and tagline on wider screens */
 .drslon-footer-bottom__tagline::before {
 	content: "·";
