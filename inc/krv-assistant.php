@@ -24,7 +24,7 @@ function drslon_krv_assistant_footer(): void {
 		return;
 	}
 
-	$src = 'https://support.krivoshein.site/widget/krv-assistant.js?v=20261111r';
+	$src = 'https://support.krivoshein.site/widget/krv-assistant.js?v=20261219a';
 	$api = 'https://support.krivoshein.site/api/v1';
 	?>
 
