@@ -75,6 +75,27 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
+describe('source contract', () => {
+  it('keeps Metrika behind analytics consent and does not enable webvisor', () => {
+    const js = fs.readFileSync(path.join(root, 'assets/js/krv-cookie.js'), 'utf8');
+    const php = fs.readFileSync(path.join(root, 'inc/krv-cookie.php'), 'utf8');
+    assert.equal(js.includes('webvisor'), false);
+    assert.equal(php.includes('mc.yandex.ru'), false);
+    assert.equal(php.includes('tag.js'), false);
+    assert.match(js, /METRIKA_ID = 51907757/);
+    assert.match(js, /https:\/\/mc\.yandex\.ru\/metrika\/tag\.js/);
+    assert.match(js, /clickmap: true,\s*trackLinks: true,\s*accurateTrackBounce: true/);
+    assert.match(js, /if \(allowsAnalytics\(choice\)\) \{\s*loadAnalytics\(\);/);
+    assert.match(js, /if \(allowsAds\(choice\)\) \{\s*loadContext\(\);/);
+    assert.match(php, /data-krv-consent="a">Понятно</);
+    assert.match(php, /data-krv-consent="n">Отказаться</);
+    assert.match(php, /data-krv-consent="settings">Настроить</);
+    assert.match(php, /политике обработки персональных данных/);
+    assert.equal(php.includes('—'), false);
+    assert.equal(php.includes('–'), false);
+  });
+});
+
 const yandexExecutable = process.env.CONSENT_YANDEX_EXECUTABLE || '/opt/yandex/browser/yandex_browser';
 const browsers = { chromium, firefox };
 if (fs.existsSync(yandexExecutable)) browsers.yandex = chromium;
@@ -165,15 +186,33 @@ for (const [name, type] of Object.entries(browsers)) {
       assert.deepEqual(removedCounterRequests, [], 'Removed counter must never be requested');
     });
 
-    it('shows the banner to a new visitor; Metrika loads at once, ads wait for consent', async () => {
+    it('shows the banner to a new visitor; Metrika and ads wait for consent', async () => {
       const page = await visit(await context.newPage());
       assert.equal(await page.locator('#krv-cookie').isVisible(), true);
+      assert.equal((await page.locator('#krv-cookie .krv-cookie__text').innerText()).replace(/\s+/g, ' ').trim(), 'Мы используем cookie и Яндекс Метрику для статистики посещений. Метрика включится, только если вы разрешите. Подробнее в политике обработки персональных данных');
+      assert.equal((await page.locator('#krv-cookie [data-krv-consent="a"]').innerText()).trim(), 'Понятно');
+      assert.equal((await page.locator('#krv-cookie [data-krv-consent="n"]').innerText()).trim(), 'Отказаться');
+      assert.equal((await page.locator('#krv-cookie [data-krv-consent="settings"]').innerText()).trim(), 'Настроить');
+      assert.equal(await page.locator('#krv-cookie .krv-cookie__text a').getAttribute('href'), '/politika-v-otnoshenii-obrabotki-personalnyh-dannyh/');
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
       assert.equal(await page.evaluate(() => window.krvConsent.ads), false);
-      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 0);
       assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
       const sources = await page.locator('script[src]').evaluateAll(nodes => nodes.map(n => n.src));
       assert.equal(sources.some(s => /top100\/top100\.js/.test(s)), false);
+    });
+
+    it('keeps Metrika off after refusal', async () => {
+      const page = await visit(await context.newPage());
+      await page.locator('#krv-cookie [data-krv-consent="n"]').click();
+      await hidden(page);
+      assert.equal((await context.cookies(base)).find(c => c.name === 'krv_consent').value, '2n');
+      assert.deepEqual(await page.evaluate(() => window.krvConsent), { analytics: false, ads: false, necessary: true });
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 0);
+      assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await hidden(page);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 0);
     });
 
     for (const [value, analytics, ads] of [['a', true, true]]) {
@@ -287,15 +326,17 @@ for (const [name, type] of Object.entries(browsers)) {
       const link = page.locator('a[href="#krv-cookie-settings"]').first();
       await link.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await page.locator('#krv-cookie-ads').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie-analytics').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Shift+Tab');
       assert.equal(await page.locator('#krv-cookie-settings button[data-krv-consent="close"]').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Tab');
-      assert.equal(await page.locator('#krv-cookie-ads').evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator('#krv-cookie-analytics').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Escape');
       assert.equal(await link.evaluate(el => el === document.activeElement), true);
       await link.click();
-      assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), true);
+      assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), false);
+      assert.equal(await page.locator('#krv-cookie-analytics').isChecked(), false);
+      await page.locator('#krv-cookie-analytics').check();
       await page.locator('#krv-cookie-ads').check();
       await page.locator('[data-krv-consent="save"]').click();
       await hidden(page);
@@ -484,11 +525,12 @@ for (const [name, type] of Object.entries(browsers)) {
     });
 
     for (const [ads, expected] of [[false, '2m'], [true, '2a']]) {
-      it(`saves ads=${ads} settings while Metrika stays on`, async () => {
+      it(`saves ads=${ads} with analytics allowed`, async () => {
         await cookie('n');
         const page = await visit(await context.newPage());
         await page.locator('a[href="#krv-cookie-settings"]').first().click();
-        assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), true);
+        assert.equal(await page.locator('#krv-cookie-analytics').isDisabled(), false);
+        await page.locator('#krv-cookie-analytics').check();
         await page.locator('#krv-cookie-ads').setChecked(ads);
         await page.locator('[data-krv-consent="save"]').click();
         await hidden(page);
@@ -500,12 +542,12 @@ for (const [name, type] of Object.entries(browsers)) {
       });
     }
 
-    it('still loads Metrika when a stored choice refused analytics', async () => {
+    it('does not load Metrika when a stored choice refused analytics', async () => {
       await cookie('n');
       const page = await visit(await context.newPage());
       await hidden(page);
       assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
-      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 0);
       assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
     });
 
@@ -513,8 +555,9 @@ for (const [name, type] of Object.entries(browsers)) {
       await cookie('m');
       const page = await visit(await context.newPage());
       assert.equal(await page.locator('#krv-cookie').isVisible(), true);
+      assert.equal(await page.evaluate(() => window.krvConsent.analytics), false);
       assert.equal(await page.evaluate(() => window.krvConsent.ads), false);
-      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 1);
+      assert.equal(await page.locator('script[src*="metrika/tag.js"]').count(), 0);
       assert.equal(await page.locator('script[src*="ads/system/context.js"]').count(), 0);
     });
 
@@ -597,6 +640,9 @@ for (const [name, type] of Object.entries(browsers)) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install({ time: '2026-11-13T23:00:00' });
       await visit(page);
+      const barBox = await page.locator('#krv-cookie').boundingBox();
+      assert.ok(barBox.height < 160, `cookie bar stays slim, height ${barBox.height}`);
+      assert.ok(barBox.y > 640, `cookie bar stays at the bottom, top ${barBox.y}`);
       await choose(page, 'a');
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       await page.locator('.drslon-header-utility .krv-theme-btn').first().click();

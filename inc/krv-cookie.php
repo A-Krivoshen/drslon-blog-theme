@@ -3,9 +3,10 @@
  * Cookie notice for krivoshein.site.
  *
  * Necessary cookies (theme, this choice) stay on. Yandex Metrika starts
- * as soon as a public page loads; the banner does not gate the counter.
- * "Понятно" stores versioned consent including Yandex recommendations;
- * settings can still turn ads off. Replaces the Moove GDPR Cookie Compliance plugin.
+ * only after analytics consent (a or m). This file does not insert the counter.
+ * "Понятно" stores versioned consent including Yandex recommendations.
+ * "Отказаться" stores necessary only, so Metrika stays off.
+ * Replaces the Moove GDPR Cookie Compliance plugin.
  *
  * @package drslon-blog-theme
  */
@@ -117,9 +118,10 @@ function drslon_krv_cookie_footer(): void {
 <aside class="krv-cookie" id="krv-cookie" aria-label="Уведомление о cookie">
 	<div class="krv-cookie__panel">
 		<p class="krv-cookie__title" id="krv-cookie-title">Файлы cookie</p>
-		<p class="krv-cookie__text">Сайт использует cookie, Яндекс Метрику для статистики посещений и показывает рекламу Яндекса. Нажимая «Понятно», вы соглашаетесь. Рекламу можно отключить через «Настроить». <a href="<?php echo esc_url( $policy ); ?>">Политика ПДн и cookie</a>.</p>
+		<p class="krv-cookie__text">Мы используем cookie и Яндекс Метрику для статистики посещений. Метрика включится, только если вы разрешите. Подробнее в <a href="<?php echo esc_url( $policy ); ?>">политике обработки персональных данных</a></p>
 		<div class="krv-cookie__actions">
 			<button type="button" class="krv-cookie__btn krv-cookie__btn--primary" data-krv-consent="a">Понятно</button>
+			<button type="button" class="krv-cookie__btn" data-krv-consent="n">Отказаться</button>
 			<button type="button" class="krv-cookie__btn krv-cookie__btn--quiet" data-krv-consent="settings">Настроить</button>
 		</div>
 	</div>
@@ -135,11 +137,11 @@ function drslon_krv_cookie_footer(): void {
 				<span>Тема оформления и сохранение этого выбора. Всегда включены.</span>
 			</span>
 		</label>
-		<label class="krv-cookie-choice krv-cookie-choice--locked" for="krv-cookie-analytics">
-			<input type="checkbox" id="krv-cookie-analytics" checked disabled>
+		<label class="krv-cookie-choice" for="krv-cookie-analytics">
+			<input type="checkbox" id="krv-cookie-analytics">
 			<span>
 				<strong>Аналитика</strong>
-				<span>Яндекс Метрика. Счётчик работает при заходе на сайт. Этой галочкой его не выключить: используйте блокировщик, настройки браузера или официальный способ Яндекса. Подробности в политике.</span>
+				<span>Яндекс Метрика. Статистика посещений. Включается, только если вы разрешите.</span>
 			</span>
 		</label>
 		<label class="krv-cookie-choice" for="krv-cookie-ads">

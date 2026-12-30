@@ -46,10 +46,9 @@ This is a lifecycle synchronization failure, not a failed cookie write.
   on startup, `pageshow`, window focus and return to a visible document.
 - Register event handlers once. Repeated lifecycle events must not insert
   additional tracking scripts or repeatedly publish readiness events.
-- After advertising is revoked, reload a document that already ran
-  recommendation scripts. Metrika stays loaded: the banner cannot unload it.
-  A restored or previously open document must not keep running ads after
-  another tab saved a choice without advertising.
+- After analytics or advertising is revoked, reload a document that already
+  ran that script. A restored or previously open document must not keep
+  running Metrika or ads after another tab saved a refusal.
 - Keep the existing early head bootstrap so a valid stored choice hides
   the notice before the deferred footer script is available.
 - Treat malformed percent encoding as invalid consent, not an uncaught
@@ -66,31 +65,31 @@ This is a lifecycle synchronization failure, not a failed cookie write.
 Storage remains a host-only `krv_consent` cookie, `Path=/`,
 `Max-Age=31536000`, `SameSite=Lax`, and `Secure` on HTTPS. Values:
 
-| Value | Banner / stored choice | Recommendations/RSYA |
-| --- | --- | --- |
-| `2a` | "Понятно" or accept all, including ads | On |
-| `2n` | Necessary only, or migrated historical `n` | Off |
-| `2m` | Ads refused in settings; Metrika stays on | Off |
-| `2d` | Historical ads only, versioned | On |
+| Value | Banner / stored choice | Metrika | Recommendations/RSYA |
+| --- | --- | --- | --- |
+| `2a` | "Понятно" or accept all | On | On |
+| `2n` | "Отказаться" or necessary only | Off | Off |
+| `2m` | Analytics allowed, ads refused in settings | On | Off |
+| `2d` | Ads only | Off | On |
 
 Unversioned `a`, `n` and `d` are accepted and rewritten as `2a` / `2n` /
 `2d`. Unversioned `m` (the old "Понятно" without ads, or a historical
 metrics-only preference) cannot be told from an explicit settings refusal,
 so the notice is shown again. A later settings refusal is stored as `2m`
-and is respected. Yandex Metrika is loaded on every public page, regardless
-of `krv_consent`. `window.krvConsent.analytics` still follows the stored
-value, so other widgets that read it keep their previous gate. No consent
-localStorage or server-side per-user HTML was added.
+and is respected. Yandex Metrika loads only when the stored choice allows
+analytics (`2a` or `2m`). It does not load before a choice, and it stays off
+for `2n` and `2d`. The counter id is 51907757. Init options are `clickmap`,
+`trackLinks` and `accurateTrackBounce`, without webvisor. No second storage
+key was added.
 
 ## Notice and advertising policy
 
-The notice says the site uses cookies, Yandex Metrika for visit statistics
-and Yandex ads. "Понятно" is consent and stores `2a`, which starts
-recommendation scripts without a reload. "Настроить" can turn ads off
-(`2m`). The analytics checkbox is visible but locked, with instructions to
-use a blocker, browser settings, or the official Yandex opt-out add-on.
-Only the Yandex services remain in the loader. No advertising identifiers
-or placement settings are changed here.
+The notice says the site uses cookies and Yandex Metrika, and that Metrika
+starts only if the visitor allows it. The policy link is the existing
+privacy URL. "Понятно" stores `2a` (Metrika and RSYA). "Отказаться" stores
+`2n` and leaves Metrika off. "Настроить" keeps both checkboxes editable.
+Recommendation scripts still load only for `a` or `d`. No advertising
+identifiers or placement settings are changed here.
 
 ## Browser regression tests
 

@@ -1,10 +1,11 @@
 /**
  * Cookie choice for krivoshein.site.
  * krv_consent: 2a=all, 2n=necessary, 2m=metrics only, 2d=ads only.
- * Yandex Metrika loads on every public page and does not wait for the banner.
- * "Понятно" stores 2a (including RSYA). Ads can be turned off in settings (2m).
+ * Yandex Metrika loads only from loadAnalytics(), and only for a or m.
+ * "Понятно" stores 2a (Metrika and RSYA). "Отказаться" stores 2n.
+ * Settings can save 2m (no ads) or 2d (ads only).
  * Unversioned m (old "Понятно" without ads) is not current consent; re-prompt.
- * Unversioned a/d already allowed ads; unversioned n is an explicit ads refusal.
+ * Unversioned a/d already allowed ads; unversioned n is an explicit refusal.
  * Historical domain cookies and Moove preferences are migrated without opting in.
  */
 (function () {
@@ -266,13 +267,14 @@
     if (changed) {
       window.dispatchEvent(new Event("krv-consent-change"));
     }
-    if (reloadIfRevoked && contextLoaded && !allowsAds(choice)) {
+    if (reloadIfRevoked && ((analyticsLoaded && !allowsAnalytics(choice)) || (contextLoaded && !allowsAds(choice)))) {
       // Already executed third-party code cannot be unloaded safely in-place.
       location.reload();
       return;
     }
-    // Metrika is loaded on every public page, without waiting for the banner.
-    loadAnalytics();
+    if (allowsAnalytics(choice)) {
+      loadAnalytics();
+    }
     if (allowsAds(choice)) {
       loadContext();
       if (changed && !adsWereAllowed) {
@@ -293,8 +295,7 @@
       return;
     }
     if (box) {
-      // The analytics box is locked: Metrika already runs on every public page.
-      box.checked = true;
+      box.checked = allowsAnalytics(readConsent());
     }
     if (ads) ads.checked = allowsAds(readConsent());
     if (node.hidden) {
@@ -302,7 +303,7 @@
     }
     node.hidden = false;
     syncBarSpace();
-    var focus = ads || node.querySelector("button, input:not([disabled])");
+    var focus = box || node.querySelector("button, input:not([disabled])");
     if (focus) {
       focus.focus();
     }
@@ -344,8 +345,9 @@
       return;
     }
     if (action === "save") {
+      var box = analyticsBox();
       var ads = adsBox();
-      apply(choiceFromFlags(true, ads && ads.checked), true);
+      apply(choiceFromFlags(box && box.checked, ads && ads.checked), true);
       return;
     }
     if (action === "a" || action === "n" || action === "m") {
