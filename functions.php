@@ -19,7 +19,6 @@ require_once get_template_directory() . '/inc/krv-video-facade.php';
 require_once get_template_directory() . '/inc/auto-toc.php';
 require_once get_template_directory() . '/inc/entry-meta.php';
 require_once get_template_directory() . '/inc/service-offer.php';
-require_once get_template_directory() . '/inc/ny-header.php';
 
 /**
  * Header Telegram social link: channel (subscribe), not personal DM.
