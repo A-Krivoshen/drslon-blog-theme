@@ -2,9 +2,10 @@
 /**
  * New Year chrome for the site header.
  *
- * Light CSS only: a snow cap, a few flakes behind the menu, and a thin
- * ice line on the bottom edge. Nothing is printed from 11 Jan 2027 00:00
- * Europe/Moscow. A cached page removes the nodes itself at that instant.
+ * A few snowflakes in the desktop menu bar. Phones and tablets stay plain:
+ * the compact header and the overlay menu are not decorated.
+ * Nothing is printed from 11 Jan 2027 00:00 Europe/Moscow. A cached page
+ * removes the nodes itself at that instant.
  */
 
 /**
@@ -39,11 +40,10 @@ function drslon_ny_markup(): string {
 		return '';
 	}
 
-	$flakes = str_repeat( '<span></span>', 12 );
+	$flakes = str_repeat( '<span></span>', 5 );
 	$until  = drslon_ny_until_iso();
 
-	return '<div class="krv-ny" aria-hidden="true"><div class="krv-ny__cap"></div><div class="krv-ny__flakes">' . $flakes . '</div></div>'
-		. '<div class="krv-ny-ice" aria-hidden="true"></div>'
+	return '<div class="krv-ny" aria-hidden="true">' . $flakes . '</div>'
 		. '<script>(function(){var u=Date.parse(' . wp_json_encode( $until ) . ');if(!u||Date.now()<u)return;document.querySelectorAll(".krv-ny,.krv-ny-ice").forEach(function(n){n.remove();});})();</script>';
 }
 
